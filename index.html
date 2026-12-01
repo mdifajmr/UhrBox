@@ -1,0 +1,2274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Timeblock — Precision Day Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  --bg: #D4D4D8;
+  --bg-elev: #E4E4E7;
+  --bg-subtle: #C4C4CC;
+  --ink: #09090B;
+  --ink-2: #18181B;
+  --mut: #3F3F46;
+  --line: rgba(9, 9, 11, 0.18);
+  --line-strong: rgba(9, 9, 11, 0.34);
+  --acc: #09090B;
+  --onacc: #E4E4E7;
+  --glass: rgba(212, 212, 216, 0.9);
+  --shadow-sm: 0 2px 8px rgba(9, 9, 11, 0.10);
+  --shadow-md: 0 10px 30px rgba(9, 9, 11, 0.16);
+  --shadow-lg: 0 24px 48px rgba(9, 9, 11, 0.26);
+  --danger: #BE123C;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--bg);
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #09090B;
+    --bg-elev: #131316;
+    --bg-subtle: #1C1C21;
+    --ink: #F4F4F6;
+    --ink-2: #D4D4DC;
+    --mut: #8E8E9A;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-strong: rgba(255, 255, 255, 0.16);
+    --acc: #F4F4F6;
+    --onacc: #09090B;
+    --glass: rgba(19, 19, 22, 0.82);
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.75);
+    --danger: #FB7185;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #09090B;
+  --bg-elev: #131316;
+  --bg-subtle: #1C1C21;
+  --ink: #F4F4F6;
+  --ink-2: #D4D4DC;
+  --mut: #8E8E9A;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --acc: #F4F4F6;
+  --onacc: #09090B;
+  --glass: rgba(19, 19, 22, 0.82);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.75);
+  --danger: #FB7185;
+}
+
+:root[data-theme="light"] {
+  --bg: #D4D4D8;
+  --bg-elev: #E4E4E7;
+  --bg-subtle: #C4C4CC;
+  --ink: #09090B;
+  --ink-2: #18181B;
+  --mut: #3F3F46;
+  --line: rgba(9, 9, 11, 0.18);
+  --line-strong: rgba(9, 9, 11, 0.34);
+  --acc: #09090B;
+  --onacc: #E4E4E7;
+  --glass: rgba(212, 212, 216, 0.9);
+  --shadow-sm: 0 2px 8px rgba(9, 9, 11, 0.10);
+  --shadow-md: 0 10px 30px rgba(9, 9, 11, 0.16);
+  --shadow-lg: 0 24px 48px rgba(9, 9, 11, 0.26);
+  --danger: #BE123C;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; overflow-x: hidden; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+button, input { font: inherit; color: inherit; }
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 0;
+  transition: transform 0.22s var(--ease), background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+button:active { transform: scale(0.975); }
+
+#app {
+  height: 100%;
+  max-width: 500px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 18px 28px;
+  scroll-behavior: smooth;
+}
+main::-webkit-scrollbar { width: 4px; }
+main::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 4px; }
+
+main.home {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Typography */
+h1 {
+  font: 800 30px/1.1 'Manrope', 'Inter', sans-serif;
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+h2 {
+  font: 700 20px/1.25 'Manrope', 'Inter', sans-serif;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+h3 {
+  margin: 18px 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--mut);
+}
+small, .m { color: var(--mut); font-size: 13px; }
+.mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+
+/* Focus and 24h Day typography only */
+main.home, main.dash {
+  font-family: 'DM Sans', 'Inter', sans-serif;
+}
+main.home h1, main.home h2, main.home h3,
+main.dash h1, main.dash h2, main.dash h3 {
+  font-family: 'Space Grotesk', 'DM Sans', sans-serif;
+}
+main.home button, main.home input, main.home select,
+main.dash button, main.dash input, main.dash select {
+  font-family: 'DM Sans', 'Inter', sans-serif;
+}
+/* Numerals in Focus and 24h Day use the section display font */
+main.home .mono, main.dash .mono,
+main.home .big-time, main.home .mid-time,
+main.dash .tk, main.dash .stats b, main.dash .dg > small {
+  font-family: 'Space Grotesk', 'DM Sans', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Layout Helpers */
+.row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.row-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.r { text-align: right; }
+
+/* Header Pill */
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+.pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10B981;
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5);
+  animation: pulseGlow 2s infinite;
+}
+@keyframes pulseGlow {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+  70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+/* Cards */
+.card {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-card {
+  flex: 2.1;
+  min-height: 290px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: var(--shadow-md);
+}
+.hero-aura {
+  position: absolute;
+  top: -30%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  filter: blur(55px);
+  opacity: 0.16;
+  pointer-events: none;
+  transition: background-color 0.6s ease;
+}
+.hero-progress-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--line);
+}
+.hero-progress-fill {
+  height: 100%;
+  transition: width 0.5s linear, background-color 0.5s ease;
+}
+
+.next-card {
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 18px 20px;
+}
+
+/* Dial mode: taller card, bigger dial, breathing room */
+.hero-card.dial-mode { flex: 1 1 0; min-height: 0; gap: 4px; padding: 14px 12px; }
+.dial-mode .hgw { padding: 0; min-height: 0; }
+.dial-mode .hgw svg { display: block; width: 100%; height: 100%; max-width: 500px; }
+.dial-mode .ttl { margin-top: 2px; padding: 0 6px; }
+main.home.dialv { overflow-y: hidden; }
+main.home.dialv { padding: 10px 10px 10px; gap: 8px; }
+main.home.dialv h1 { font-size: 24px; }
+main.home.dialv .next-card { flex: none; min-height: 0; padding: 8px 14px; }
+main.home.dialv .next-card { gap: 1px; justify-content: flex-start; }
+main.home.dialv .next-card .row { margin-top: 0 !important; }
+main.home.dialv .next-card h2 { font-size: 16px; }
+.dial-mode .ttl { font-size: 18px; }
+.hero-card.dial-mode { padding: 8px 6px 10px; }
+
+/* Status Chips */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 5px 11px;
+  border-radius: 99px;
+  color: #09090B;
+}
+.chip.off {
+  background: var(--bg-subtle);
+  color: var(--mut);
+  border: 1px solid var(--line);
+}
+
+/* Hourglass & Chronometer */
+.hgw {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 8px 0;
+  position: relative;
+  z-index: 1;
+}
+.big-time {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.mid-time {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 18px;
+  font-weight: 600;
+  margin-top: 14px;
+  color: var(--ink-2);
+}
+.ttl {
+  text-align: center;
+  font-size: 21px;
+  position: relative;
+  z-index: 1;
+}
+.st { animation: sf 0.65s linear infinite; }
+@keyframes sf { to { stroke-dashoffset: -12; } }
+@media (prefers-reduced-motion: reduce) { .st, .pulse-dot { animation: none; } }
+
+/* Bottom Navigation (Glassmorphic) */
+nav {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid var(--line);
+  z-index: 5;
+}
+nav button {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  border-radius: 16px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mut);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+nav button[aria-current="page"] {
+  background: var(--acc);
+  color: var(--onacc);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Schedule Block Cards */
+.item {
+  display: block;
+  width: 100%;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 13px 16px 13px 20px;
+  margin-top: 8px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: var(--blk-color, #3B82F6);
+}
+.item-tint {
+  position: absolute;
+  inset: 0;
+  background: var(--blk-color, #3B82F6);
+  opacity: 1;
+  pointer-events: none;
+}
+.item > .row {
+  position: relative;
+  z-index: 1;
+}
+.blk-open { display: block; width: 100%; text-align: left; color: inherit; border-radius: 8px; }
+.blk-open:focus-visible, .tkc:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.item b.blk-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--blk-ink, #FFFFFF);
+  margin-bottom: 2px;
+}
+.item .mono,
+.item > .row small {
+  color: var(--blk-ink, #FFFFFF);
+  opacity: 0.88;
+}
+.item.dn { opacity: 1; }
+.item.nw {
+  border-color: var(--blk-color, var(--ink));
+  box-shadow: 0 0 0 1px var(--blk-color, var(--ink)), var(--shadow-md);
+}
+.badge-now {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(128,128,128,0.22);
+  color: var(--blk-ink, #FFFFFF);
+  border: 1px solid currentColor;
+}
+
+/* Done tick */
+.tkc { width: 30px; height: 30px; min-width: 30px; border-radius: 50%; border: 2px solid var(--blk-ink, #fff); display: inline-flex; align-items: center; justify-content: center; color: var(--blk-color); cursor: pointer; flex-shrink: 0; }
+.tkc.on { background: var(--blk-ink, #fff); }
+
+/* Interactive Gap Cards */
+.gap {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  border: 1.5px dashed var(--line-strong);
+  background: transparent;
+  border-radius: 16px;
+  padding: 11px 16px;
+  margin-top: 8px;
+  color: var(--mut);
+}
+.gap:hover {
+  border-color: var(--ink);
+  background: var(--bg-elev);
+}
+.gap-cta {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--bg-subtle);
+  padding: 5px 10px;
+  border-radius: 99px;
+}
+
+/* Consistent reduced corner curvature across the 24-hour section */
+.day24-card { border-radius: 7px !important; }
+.day24-stats div { border-radius: 7px; }
+.day-stream .item,
+.day-stream .gap { border-radius: 7px; }
+
+.stream-toggle {
+  width: auto;
+  min-height: 36px;
+  margin-top: 0;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Buttons */
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  width: 100%;
+  border-radius: 16px;
+  background: var(--acc);
+  color: var(--onacc);
+  font-weight: 700;
+  font-size: 14px;
+  margin-top: 12px;
+  box-shadow: var(--shadow-sm);
+}
+.btn.alt {
+  background: var(--bg-elev);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.btn.danger {
+  background: rgba(225, 29, 72, 0.1);
+  color: var(--danger);
+  border: 1px solid rgba(225, 29, 72, 0.25);
+  box-shadow: none;
+}
+.ib {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+/* 24-Hour Day Bar */
+.bar {
+  position: relative;
+  height: 54px;
+  border-radius: 15px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line);
+  margin-top: 14px;
+  overflow: visible;
+}
+.bar-seg {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease), filter 0.2s ease;
+}
+.bar-seg:hover {
+  transform: scaleY(1.06);
+  filter: brightness(1.06);
+  z-index: 2;
+}
+.tk {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--mut);
+}
+
+/* Bento Stats */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.stats div {
+  min-width: 0;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 10px 6px;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+.stats b {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 2px;
+  white-space: nowrap;
+}
+.stats small {
+  font-size: 10px;
+  white-space: nowrap;
+}
+.tag-choice {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+.tag-choice button {
+  flex: 1;
+  padding: 11px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  text-align: center;
+  font-weight: 700;
+}
+.tag-choice button.active {
+  background: var(--acc);
+  color: var(--onacc);
+  border-color: var(--acc);
+}
+
+/* Segmented Control */
+.seg {
+  display: flex;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 4px;
+  margin: 14px 0;
+}
+.seg button {
+  flex: 1;
+  text-align: center;
+  padding: 8px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 38px;
+  color: var(--mut);
+}
+.seg [aria-pressed="true"] {
+  background: var(--bg-elev);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Calendar Month Grid */
+.mg-card {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 12px;
+  box-shadow: var(--shadow-sm);
+}
+.mg {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  text-align: center;
+}
+.mg-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mut);
+  padding-bottom: 6px;
+}
+.mg button {
+  min-height: 48px;
+  border-radius: 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 5px;
+  border: 1.5px solid transparent;
+}
+.mg button > span.num {
+  width: 28px;
+  height: 28px;
+  line-height: 28px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.mg .today > span.num {
+  background: var(--acc);
+  color: var(--onacc);
+  font-weight: 700;
+}
+.mg .sel {
+  background: var(--bg-subtle);
+  border-color: var(--ink);
+}
+.mg .out { opacity: 0.35; }
+.dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 8px;
+  margin-top: 2px;
+}
+.dt {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+/* Day Timeline Grid */
+.dg-wrap {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 14px 12px 14px 4px;
+  margin-top: 8px;
+}
+.dg {
+  position: relative;
+  height: 1056px;
+  margin-left: 48px;
+  background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 44px);
+}
+.dg > small {
+  position: absolute;
+  left: -48px;
+  width: 42px;
+  text-align: right;
+  transform: translateY(-7px);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+}
+.ev {
+  position: absolute;
+  left: 4px;
+  right: 2px;
+  border-radius: 10px;
+  padding: 4px 10px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.ev-blk {
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--ev-ink, #09090B);
+  border: 0;
+  background-image: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+.ev-blk span {
+  color: var(--ev-ink, #09090B);
+}
+.ev-gap {
+  background: transparent;
+  color: var(--mut);
+  border: 1px dashed var(--line-strong);
+  font-weight: 500;
+}
+.ev-gap:hover {
+  background: var(--bg-subtle);
+  color: var(--ink);
+}
+
+/* Modals & Bottom Sheets */
+.ov {
+  position: fixed;
+  inset: 0;
+  background: rgba(9, 9, 11, 0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 20;
+  animation: fadeIn 0.2s ease;
+}
+.ov.center {
+  align-items: center;
+  padding: 18px;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideUp { from { transform: translateY(28px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.sh {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  width: 100%;
+  max-width: 500px;
+  border-radius: 28px 28px 0 0;
+  padding: 14px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+  max-height: 92vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+  animation: slideUp 0.28s var(--ease);
+}
+.dialog-box {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  width: 100%;
+  max-width: 400px;
+  border-radius: 26px;
+  padding: 22px;
+  box-shadow: var(--shadow-lg);
+  animation: slideUp 0.24s var(--ease);
+}
+.handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+  margin: 0 auto 14px;
+}
+
+.field-lbl {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mut);
+  margin-top: 10px;
+}
+.in {
+  width: 100%;
+  min-height: 46px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 10px 13px;
+  margin-top: 5px;
+  font-weight: 500;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.in:focus {
+  outline: none;
+  border-color: var(--ink);
+  background: var(--bg-elev);
+}
+.two { display: flex; gap: 10px; }
+.two > * { flex: 1; }
+
+.pre {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.pre button {
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 99px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pre button:hover { border-color: var(--ink); }
+.pre button.active-pill {
+  background: var(--acc);
+  color: var(--onacc);
+  border-color: var(--acc);
+}
+
+.swatches {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+.cl {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #09090B;
+}
+.cl[aria-pressed="true"] {
+  border-color: var(--ink);
+  transform: scale(1.08);
+}
+
+.er {
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 10px;
+  min-height: 18px;
+}
+
+/* Sync & Appearance */
+.sync-card { margin-top: 12px; }
+.theme-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.theme-switch {
+  display: flex;
+  gap: 4px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: 13px;
+}
+.theme-switch button {
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.theme-switch button[aria-pressed="true"] {
+  background: var(--acc);
+  color: var(--onacc);
+}
+.file-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  padding: 16px;
+  background: var(--bg-subtle);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 16px;
+  margin-top: 10px;
+  cursor: pointer;
+  text-align: center;
+}
+.file-drop:hover { border-color: var(--ink); }
+.file-drop input { display: none; }
+.status-banner {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 500;
+}
+.status-banner.err {
+  background: rgba(225, 29, 72, 0.1);
+  border-color: rgba(225, 29, 72, 0.3);
+  color: var(--danger);
+}
+/* Unified typography across the entire app */
+*, *::before, *::after {
+  font-family: 'Space Grotesk', sans-serif !important;
+}
+
+/* VISUAL REFRESH: clean, consistent day & night color system */
+body { background: var(--bg); }
+#app { max-width: 720px; }
+main { padding: 26px 24px 34px; }
+main.home { gap: 18px; }
+main.home > .row-top { align-items: center; padding: 4px 2px 8px; }
+main.home > .row-top h1 { font-size: clamp(29px, 5vw, 38px); letter-spacing: -.055em; }
+main.home > .row-top small { display: inline-block; margin-top: 7px; font-size: 13px; }
+.live-pill { padding: 8px 13px; border-radius: 14px; font-size: 13px; }
+.card { border-radius: 22px; }
+.hero-card {
+  min-height: 330px; padding: 24px;
+  background: var(--bg-elev);
+  border-color: var(--line-strong); box-shadow: var(--shadow-md);
+}
+.hero-card:has(.chip:not(.off)) { border-color: var(--line-strong); }
+.hero-card .chip:not(.off) { color: #09090B; }
+.hero-progress-track { height: 5px; }
+.big-time { font-size: clamp(42px, 8vw, 54px); letter-spacing: -.06em; }
+.ttl { font-size: clamp(21px, 4vw, 25px); letter-spacing: -.035em; }
+.next-card {
+  min-height: 116px; padding: 20px 22px; border-radius: 19px;
+  border-left: 4px solid var(--line-strong); background: var(--bg-elev);
+}
+.next-card h2 { font-size: 20px; letter-spacing: -.025em; }
+.btn { border-radius: 14px; min-height: 54px; background: var(--acc); color: var(--onacc); box-shadow: var(--shadow-sm); }
+.btn:hover { opacity: 0.9; }
+.btn.alt { background: var(--bg-elev); color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+.btn.danger { background: rgba(225, 29, 72, 0.1); color: var(--danger); border: 1px solid rgba(225, 29, 72, 0.25); box-shadow: none; }
+nav { padding: 10px 18px calc(12px + env(safe-area-inset-bottom, 0px)); gap: 9px; }
+nav button { min-height: 56px; border-radius: 14px; }
+nav button[aria-current="page"] { background: var(--acc); color: var(--onacc); }
+.item { border-radius: 15px; padding: 15px 17px 15px 20px; margin-top: 10px; }
+.day24-card { border-radius: 18px !important; }
+.day24-stats div { border-radius: 13px; }
+.day-stream .item, .day-stream .gap { border-radius: 13px; }
+.stats { gap: 9px; }
+.stats div { border-radius: 15px; padding: 12px 7px; }
+.ib { border-radius: 13px; }
+button:focus-visible, [data-a]:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 3px; }
+@media (min-width: 650px) {
+  main { padding: 32px 34px 40px; }
+  main.home { gap: 20px; }
+  .hero-card { min-height: 360px; padding: 28px; }
+  .next-card { padding: 22px 25px; }
+  nav { justify-content: center; }
+  nav button { max-width: 150px; }
+}
+@media (max-width: 420px) {
+  main { padding: 18px 15px 26px; }
+  .hero-card { min-height: 285px; padding: 17px; }
+  .big-time { font-size: 38px; }
+  .stats { gap: 5px; }
+  .stats div { padding: 9px 3px; }
+  .stats b { font-size: 12px; }
+  .stats small { font-size: 9px; }
+}
+
+/* Minimal day statistics: keep the numbers and labels, remove the tiles */
+.stats {
+  gap: 12px;
+  align-items: center;
+  margin-top: 14px;
+}
+.stats div {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 7px 2px !important;
+  text-align: center;
+}
+.stats b {
+  font-size: clamp(15px, 2.2vw, 22px);
+  line-height: 1.2;
+  margin-bottom: 5px;
+}
+.stats small {
+  color: var(--mut);
+  font-size: 12px;
+  letter-spacing: .01em;
+}
+@media (max-width: 420px) {
+  .stats { gap: 5px; }
+  .stats b { font-size: 12px; }
+  .stats small { font-size: 9px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="m"></main>
+  <div id="tb-bar"></div>
+  <nav aria-label="Primary Navigation">
+    <button data-a="tab|home">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+      <span>Focus</span>
+    </button>
+    <button data-a="tab|dash">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      <span>24h Day</span>
+    </button>
+    <button data-a="tab|cal">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2.5"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <span>Calendar</span>
+    </button>
+    <button data-a="tab|sync">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+</div>
+
+<script type="application/json" id="tb-embedded">{"u": 1796061549576, "b": [{"id": 1, "t": "Morning review", "d": "2026-11-30", "s": 420, "e": 465, "c": 0, "tag": "r"}, {"id": 2, "t": "Write project report", "d": "2026-11-30", "s": 600, "e": 690, "c": 1, "tag": "r"}, {"id": 3, "t": "Team sync", "d": "2026-11-30", "s": 690, "e": 720, "c": 2, "tag": "r"}, {"id": 4, "t": "Review notes", "d": "2026-11-30", "s": 780, "e": 840, "c": 3, "tag": "r"}, {"id": 1796046850998, "t": "Untitled block", "d": "2026-11-30", "s": 1140, "e": 1230, "c": 0, "tag": "r"}, {"id": 1796048646123, "t": "Sleep", "d": "2026-11-30", "s": 1410, "e": 1440, "c": 0, "tag": "r"}, {"id": 1796049815407, "t": "Sleep", "d": "2026-12-01", "s": 0, "e": 310, "c": 2, "tag": "r"}, {"id": 1796049888409, "t": "Wake, Wodu, Fajr", "d": "2026-12-01", "s": 310, "e": 370, "c": 0, "tag": "r"}, {"id": 1796049998984, "t": "P2: Current Electricity", "d": "2026-12-01", "s": 370, "e": 460, "c": 4, "tag": "r"}, {"id": 1796050045652, "t": "Leisure", "d": "2026-12-01", "s": 460, "e": 510, "c": 3, "tag": "r"}, {"id": 1796050472283, "t": "bdhd", "d": "2026-11-30", "s": 1230, "e": 1290, "c": 0, "tag": "r"}, {"id": 1796050578740, "t": "Sleep", "d": "2026-12-01", "s": 1410, "e": 1440, "c": 2, "tag": "r"}, {"id": 1796050932653, "t": "ICT: Web design - 1", "d": "2026-12-01", "s": 510, "e": 660, "c": 4, "tag": "r"}, {"id": 1796051491653, "t": "M2: Complex Numbers Solve", "d": "2026-12-01", "s": 660, "e": 720, "c": 4, "tag": "r"}, {"id": 1796051664135, "t": "Leisure", "d": "2026-12-01", "s": 720, "e": 750, "c": 3, "tag": "r"}, {"id": 1796051869923, "t": "Nap", "d": "2026-12-01", "s": 840, "e": 870, "c": 3, "tag": "r"}, {"id": 1796051902068, "t": "Bath, Zohr, Lunch", "d": "2026-12-01", "s": 750, "e": 840, "c": 0, "tag": "r"}, {"id": 1796052068824, "t": "Journaling, Maping", "d": "2026-12-01", "s": 1380, "e": 1410, "c": 1, "tag": "r"}, {"id": 1796052112261, "t": "P2: Current Electricity CQ Practice", "d": "2026-12-01", "s": 870, "e": 930, "c": 4, "tag": "r"}, {"id": 1796052283643, "t": "Asar Salat", "d": "2026-12-01", "s": 930, "e": 990, "c": 0, "tag": "r"}]}</script>
+<script>
+(function() {
+  'use strict';
+
+  var STORAGE_KEY = 'tb_chronometer_v2';
+  var THEME_KEY = 'tb_theme';
+  var $ = function(s) { return document.querySelector(s); };
+  // Storage may be unavailable in private/restricted browser contexts.
+  var storageGet = function(k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  var storageSet = function(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+  var pad = function(n) { return String(Math.floor(n)).padStart(2, '0'); };
+
+  // Date & Time Formatters
+  var ymd = function(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  };
+
+  // Strict YYYY-MM-DD calendar date parser (rejects invalid dates like 2026-02-30)
+  var isValidYMD = function(str) {
+    if (typeof str !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+    var parts = str.split('-');
+    var y = +parts[0], m = +parts[1], d = +parts[2];
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+    var dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === (m - 1) && dt.getDate() === d;
+  };
+
+  var pd = function(s) {
+    var a = s.split('-');
+    return new Date(+a[0], +a[1] - 1, +a[2]);
+  };
+
+  var tt = function(m) {
+    var mins = m >= 1440 ? 0 : m;
+    return pad(Math.floor(mins / 60)) + ':' + pad(mins % 60);
+  };
+  var rg = function(s, e) {
+    return tt(s) + ' – ' + tt(e);
+  };
+  var du = function(m) {
+    var h = Math.floor(m / 60), r = Math.round(m % 60);
+    return ((h ? h + ' hr' : '') + (h && r ? ' ' : '') + (r ? r + ' min' : '')) || '0 min';
+  };
+  var hm = function(m) { return Math.floor(m / 60) + 'h ' + Math.round(m % 60) + 'm'; };
+  var cd = function(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    var h = Math.floor(sec / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    var s = sec % 60;
+    return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s);
+  };
+  var esc = function(s) {
+    return String(s).replace(/[&<>"]/g, function(c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  };
+
+  var DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var lbl = function(d) { return DN[d.getDay()] + ', ' + MN[d.getMonth()] + ' ' + d.getDate(); };
+
+  // Curated 7-Color Palette
+  var PALETTE = [
+    { hex: '#3B82F6', name: 'Cobalt' },
+    { hex: '#F97316', name: 'Tangerine' },
+    { hex: '#8B5CF6', name: 'Violet' },
+    { hex: '#10B981', name: 'Emerald' },
+    { hex: '#F43F5E', name: 'Rose' },
+    { hex: '#EAB308', name: 'Amber' },
+    { hex: '#06B6D4', name: 'Cyan' }
+  ];
+
+  // Urgency color for active chronometer
+  var zc = function(f) {
+    return f > 0.5 ? '#10B981' : f > 0.2 ? '#F59E0B' : '#F43F5E';
+  };
+
+  // Seed realistic blocks relative to current time so the user sees an active + upcoming schedule immediately
+  function createSeed() {
+    var now = new Date();
+    var d = ymd(now);
+    var curMin = now.getHours() * 60 + now.getMinutes();
+    var b = [];
+
+    if (curMin >= 420 && curMin <= 1320) {
+      // Create an active block right now and upcoming blocks
+      var activeStart = Math.max(0, Math.floor((curMin - 15) / 15) * 15);
+      var activeEnd = Math.min(1440, activeStart + 60);
+      if (activeStart >= 480) {
+        b.push({ id: 101, t: 'Morning Planning & Triage', d: d, s: 420, e: 465, c: 0 });
+      }
+      b.push({ id: 102, t: 'Deep Focus Session', d: d, s: activeStart, e: activeEnd, c: 1 });
+      if (activeEnd + 30 <= 1380) {
+        b.push({ id: 103, t: 'Architecture & Review', d: d, s: activeEnd + 30, e: Math.min(1440, activeEnd + 90), c: 2 });
+      }
+      if (activeEnd + 120 <= 1410) {
+        b.push({ id: 104, t: 'Evening Wind-down & Notes', d: d, s: activeEnd + 120, e: Math.min(1440, activeEnd + 165), c: 3 });
+      }
+    } else {
+      b = [
+        { id: 101, t: 'Morning Review', d: d, s: 420, e: 465, c: 0 },
+        { id: 102, t: 'Deep Work Sprint', d: d, s: 600, e: 690, c: 1 },
+        { id: 103, t: 'Team Sync & Alignment', d: d, s: 690, e: 735, c: 2 },
+        { id: 104, t: 'Evening Wrap-up', d: d, s: 1260, e: 1320, c: 3 }
+      ];
+    }
+    return { b: b };
+  }
+
+  var S = null, emb = null, loc = null, embU = 0;
+  try { emb = JSON.parse($('#tb-embedded').textContent); } catch (e) {}
+  try { loc = JSON.parse(storageGet(STORAGE_KEY)); } catch (e) {}
+  var embOk = !!(emb && Array.isArray(emb.b));
+  var locOk = !!(loc && Array.isArray(loc.b));
+  if (embOk) embU = +emb.u || 0;
+  if (locOk && (!embOk || (+loc.u || 0) > embU)) {
+    S = loc;
+  } else if (embOk) {
+    // Legacy local data (no timestamp) is stashed before the file's own data takes over
+    if (locOk && loc.b.length && !(+loc.u)) {
+      storageSet(STORAGE_KEY + '_prev', JSON.stringify(loc));
+    }
+    S = { b: emb.b.slice(), u: embU };
+  } else {
+    S = createSeed();
+  }
+  var save = function(touch) {
+    if (touch !== false) S.u = Date.now();
+    storageSet(STORAGE_KEY, JSON.stringify(S));
+    if (touch !== false) schedule();
+  };
+  save(false);
+
+  var bl = function(d) {
+    return S.b.filter(function(x) { return x.d === d; }).sort(function(a, b) { return a.s - b.s; });
+  };
+
+  // App State
+  var tab = 'home';
+  var sel = ymd(new Date());
+  var view = 'month';
+  var streamTimelineOpen = false;
+  var ed = null;
+  var hk = ''; // Includes date + active/next block IDs to prevent midnight rollover bug
+  var syncMsg = null; // { text: string, isErr: boolean }
+  var fv = 'glass';
+  if (storageGet('tb_focus_view') === 'dial') fv = 'dial';
+
+  // Theme Handling
+  var theme = storageGet(THEME_KEY) || 'auto';
+  function isDarkMode() {
+    var attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'dark') return true;
+    if (attr === 'light') return false;
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function applyTheme() {
+    if (theme === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', theme);
+  }
+  applyTheme();
+
+  var nowM = function() {
+    var n = new Date();
+    return n.getHours() * 60 + n.getMinutes() + n.getSeconds() / 60;
+  };
+
+  // Custom Precision Hourglass SVG
+  var HG_PATH = 'M22 10H98C98 52 65 70 61 95C65 120 98 138 98 180H22C22 138 55 120 59 95C55 70 22 52 22 10Z';
+  function hg(f, c) {
+    var topH = 85 * f;
+    var botH = 85 - topH;
+    return (
+      '<svg width="108" height="176" viewBox="0 0 120 190" role="img" aria-label="Hourglass progress">' +
+      '<defs><clipPath id="hg-clip"><path d="' + HG_PATH + '"/></clipPath></defs>' +
+      '<g clip-path="url(#hg-clip)">' +
+      '<rect id="ts" fill="' + c + '" x="0" y="' + (95 - topH) + '" width="120" height="' + topH + '"/>' +
+      '<rect id="bs" fill="' + c + '" x="0" y="' + (180 - botH) + '" width="120" height="' + botH + '"/>' +
+      '</g>' +
+      '<line id="sl" class="st" x1="60" y1="93" x2="60" y2="' + (180 - botH) + '" stroke="' + c + '" stroke-width="2.5" stroke-dasharray="3 6"/>' +
+      '<path d="' + HG_PATH + '" fill="none" style="stroke:var(--line-strong)" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<line x1="14" y1="8" x2="106" y2="8" style="stroke:var(--ink)" stroke-width="4.5" stroke-linecap="round"/>' +
+      '<line x1="14" y1="182" x2="106" y2="182" style="stroke:var(--ink)" stroke-width="4.5" stroke-linecap="round"/>' +
+      '</svg>'
+    );
+  }
+
+  // 24-hour dial (alternative to the hourglass)
+  var dpt = function(m, r) { var a = m / 1440 * 2 * Math.PI - Math.PI / 2; return [150 + r * Math.cos(a), 150 + r * Math.sin(a)]; };
+  var darc = function(s, e, r) {
+    var p = dpt(s, r), q = dpt(Math.min(e, 1439.9), r);
+    return 'M' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + 'A' + r + ' ' + r + ' 0 ' + (e - s > 720 ? 1 : 0) + ' 1 ' + q[0].toFixed(1) + ' ' + q[1].toFixed(1);
+  };
+  function dialSvg(o) {
+    var n = o.n, c = o.c, x = o.x;
+    var s = '<svg viewBox="6 6 288 288" role="img" aria-label="24-hour dial" style="display:block"><circle cx="150" cy="150" r="118" fill="none" style="stroke:var(--bg-subtle)" stroke-width="18"/>';
+    for (var q = 0; q < 24; q++) {
+      var a = dpt(q * 60, 100), b = dpt(q * 60, q % 6 ? 104 : 108);
+      s += '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" style="stroke:var(--mut)" stroke-width="' + (q % 6 ? 1 : 2) + '"/>';
+    }
+    [[0, '00'], [360, '06'], [720, '12'], [1080, '18']].forEach(function(k) {
+      var p = dpt(k[0], 88);
+      s += '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + 4).toFixed(1) + '" text-anchor="middle" font-size="10" style="fill:var(--mut)">' + k[1] + '</text>';
+    });
+    o.L.forEach(function(blk) {
+      var on = c && blk.id === c.id;
+      s += '<path d="' + darc(blk.s, blk.e, 118) + '" fill="none" stroke="' + PALETTE[blk.c % PALETTE.length].hex + '" stroke-width="' + (on ? 28 : 16) + '" opacity="' + (blk.e <= n ? 0.4 : 1) + '"/>';
+    });
+    var p0 = dpt(n, 92), p1 = dpt(n, 136);
+    s += '<line id="dnl" x1="' + p0[0].toFixed(1) + '" y1="' + p0[1].toFixed(1) + '" x2="' + p1[0].toFixed(1) + '" y2="' + p1[1].toFixed(1) + '" style="stroke:var(--ink)" stroke-width="3" stroke-linecap="round"/><circle id="dnc" cx="' + p1[0].toFixed(1) + '" cy="' + p1[1].toFixed(1) + '" r="5" style="fill:var(--ink)"/>';
+    var big = c ? cd(Math.round((c.e - n) * 60)) : (x ? cd(Math.round((x.s - n) * 60)) : '--:--');
+    var sm = c ? 'remaining' : (x ? 'until next' : 'day clear');
+    return s + '<text id="dc" x="150" y="164" text-anchor="middle" font-size="40" font-weight="700" style="fill:var(--ink)">' + big + '</text><text x="150" y="194" text-anchor="middle" font-size="13" style="fill:var(--mut)">' + sm + '</text></svg>';
+  }
+
+  function cur() {
+    var now = new Date();
+    var todayStr = ymd(now);
+    var n = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    var L = bl(todayStr);
+    return {
+      todayStr: todayStr,
+      now: now,
+      n: n,
+      L: L,
+      c: L.find(function(b) { return b.s <= n && n < b.e; }),
+      x: L.find(function(b) { return b.s > n; })
+    };
+  }
+
+  // 1. HOME / FOCUS CHRONOMETER VIEW
+  function home() {
+    var o = cur(), c = o.c, x = o.x, n = o.n, td = o.now;
+    var total = o.L.length;
+    // Completion is explicit; elapsed time alone must never mark work complete.
+    var doneCount = o.L.filter(function(b) { return b.done === true; }).length;
+
+    // Accurate status text fixing the "Block X of Y" bug during gaps or completion
+    var statusLabel = 'No blocks today';
+    if (total > 0) {
+      if (c) {
+        statusLabel = 'Block ' + (o.L.indexOf(c) + 1) + ' of ' + total;
+      } else if (x) {
+        statusLabel = 'Up next: Block ' + (o.L.indexOf(x) + 1) + ' of ' + total;
+      } else {
+        statusLabel = 'No more blocks scheduled today';
+      }
+    }
+
+    // Include todayStr in hk so midnight rollover ALWAYS forces a full re-render
+    hk = o.todayStr + '|' + (c ? c.id : '-') + '|' + (x ? x.id : '-');
+
+    var liveClock = pad(td.getHours()) + ':' + pad(td.getMinutes());
+
+    var h = '<div class="row-top">' +
+      '<div><h1>' + lbl(td) + '</h1><small style="font-weight:600">' + statusLabel + '</small></div>' +
+      '<div class="live-pill"><span class="pulse-dot"></span><span class="mono" id="live-clk">' + liveClock + '</span></div>' +
+      '</div>';
+
+    h += '<div class="card hero-card' + (fv === 'dial' ? ' dial-mode' : '') + '">';
+    if (c) {
+      var dur = c.e - c.s;
+      var frac = Math.max(0, Math.min(1, (c.e - n) / dur));
+      var col = zc(frac);
+      h += '<div class="hero-aura" id="ha" style="background:' + col + '"></div>';
+      h += '<div class="hero-progress-track"><div class="hero-progress-fill" id="hp" style="width:' + ((1 - frac) * 100) + '%;background:' + col + '"></div></div>';
+      h += '<div class="row"><span id="ch" class="chip" style="background:' + col + '">ACTIVE FOCUS</span>' +
+           '<div class="r"><b class="mono" style="font-size:13px">' + rg(c.s, c.e) + '</b><br><small>' + du(dur) + '</small></div></div>';
+      h += '<div class="hgw" data-a="fview|toggle" style="cursor:pointer">' + (fv === 'dial' ? dialSvg(o) : hg(frac, col)) +
+           '<div' + (fv === 'dial' ? ' style="display:none"' : '') + '><div class="big-time" id="cl">' + cd(Math.round((c.e - n) * 60)) + '</div><small>remaining</small>' +
+           '<div class="mid-time" id="ce">' + cd(Math.round((n - c.s) * 60)) + '</div><small>elapsed</small></div></div>';
+      h += '<h2 class="ttl">' + esc(c.t) + '</h2>';
+    } else {
+      var allDone = total > 0 && doneCount === total;
+      h += '<div class="row"><span class="chip off">' + (allDone ? 'DAY COMPLETE' : 'OPEN WINDOW') + '</span>' +
+           (total > 0 ? '<small class="mono">' + doneCount + '/' + total + ' completed</small>' : '') + '</div>';
+      h += (fv === 'dial' ? '<div class="hgw" data-a="fview|toggle" style="cursor:pointer">' + dialSvg(o) + '</div>' : '') + '<div class="hgw" style="flex-direction:column;text-align:center;gap:8px' + (fv === 'dial' ? ';display:none' : '') + '">' +
+           '<div style="width:52px;height:52px;border-radius:50%;background:var(--bg-subtle);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:22px">' + (allDone ? '✓' : '◷') + '</div>' +
+           '<h2>' + (allDone ? 'All scheduled blocks complete' : 'No block active right now') + '</h2>' +
+           '<small>' + (x ? 'Next block begins in ' + du(Math.max(1, Math.ceil(x.s - n))) : 'Your remaining day is completely open') + '</small>' +
+           '</div>';
+      h += '<button class="btn" data-a="add">+ Schedule a block</button>';
+    }
+    h += '</div>';
+
+    h += '<div class="card next-card">';
+    if (x) {
+      var dotCol = PALETTE[x.c % PALETTE.length].hex;
+      h += '<div class="row"><small style="font-weight:700;letter-spacing:0.06em;text-transform:uppercase">Up Next</small>' +
+           '<b class="mono" style="font-size:13px">' + rg(x.s, x.e) + '</b></div>';
+      h += '<div class="row" style="margin-top:4px"><h2 style="display:flex;align-items:center;gap:9px">' +
+           '<span style="width:10px;height:10px;border-radius:50%;background:' + dotCol + ';flex-shrink:0"></span>' +
+           esc(x.t) + '</h2></div>';
+      h += '<small id="nx" style="font-weight:500">Starts in ' + du(Math.max(1, Math.ceil(x.s - n))) + '</small>';
+    } else {
+      h += '<small style="font-weight:700;letter-spacing:0.06em;text-transform:uppercase">Up Next</small>';
+      h += '<h2>All clear</h2>';
+      h += '<small>No more blocks scheduled for today</small>';
+    }
+    h += '</div>';
+    return h;
+  }
+
+  function tick() {
+    if (tab !== 'home') return;
+    var o = cur(), c = o.c, x = o.x, n = o.n, td = o.now;
+    var nextKey = o.todayStr + '|' + (c ? c.id : '-') + '|' + (x ? x.id : '-');
+    if (nextKey !== hk) {
+      render();
+      return;
+    }
+
+    var clk = $('#live-clk');
+    if (clk) {
+      clk.textContent = pad(td.getHours()) + ':' + pad(td.getMinutes());
+    }
+
+    if (c) {
+      var dur = c.e - c.s;
+      var frac = Math.max(0, Math.min(1, (c.e - n) / dur));
+      var topH = 85 * frac;
+      var botH = 85 - topH;
+      var col = zc(frac);
+
+      var setAttr = function(id, p, v) { var el = $(id); if (el) el.setAttribute(p, v); };
+      setAttr('#ts', 'y', 95 - topH);
+      setAttr('#ts', 'height', topH);
+      setAttr('#bs', 'y', 180 - botH);
+      setAttr('#bs', 'height', botH);
+      setAttr('#sl', 'y2', 180 - botH);
+      setAttr('#ts', 'fill', col);
+      setAttr('#bs', 'fill', col);
+      setAttr('#sl', 'stroke', col);
+
+      var ch = $('#ch'); if (ch) ch.style.background = col;
+      var ha = $('#ha'); if (ha) ha.style.background = col;
+      var hp = $('#hp'); if (hp) { hp.style.width = ((1 - frac) * 100) + '%'; hp.style.background = col; }
+
+      var cl = $('#cl'); if (cl) cl.textContent = cd(Math.round((c.e - n) * 60));
+      var ce = $('#ce'); if (ce) ce.textContent = cd(Math.round((n - c.s) * 60));
+    }
+
+    if (fv === 'dial') {
+      var d0 = dpt(n, 92), d1 = dpt(n, 136), nl = $('#dnl'), nc = $('#dnc'), dc = $('#dc');
+      if (nl) { nl.setAttribute('x1', d0[0]); nl.setAttribute('y1', d0[1]); nl.setAttribute('x2', d1[0]); nl.setAttribute('y2', d1[1]); }
+      if (nc) { nc.setAttribute('cx', d1[0]); nc.setAttribute('cy', d1[1]); }
+      if (dc) dc.textContent = c ? cd(Math.round((c.e - n) * 60)) : (x ? cd(Math.round((x.s - n) * 60)) : '--:--');
+    }
+    var nx = $('#nx');
+    if (nx && x) {
+      nx.textContent = 'Starts in ' + du(Math.max(1, Math.ceil(x.s - n)));
+    }
+  }
+
+  var CHECK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 12 10 17 19 7"/></svg>';
+
+  // Block & Gap Card Builders
+  function blk(b, isToday) {
+    var n = nowM();
+    var dn = isToday && b.e <= n;
+    var nw = isToday && b.s <= n && n < b.e;
+    var col = PALETTE[b.c % PALETTE.length].hex;
+    var h = col.replace('#', '');
+    var r = parseInt(h.slice(0, 2), 16) / 255;
+    var g = parseInt(h.slice(2, 4), 16) / 255;
+    var bl = parseInt(h.slice(4, 6), 16) / 255;
+    var lum = 0.2126 * (r <= 0.04045 ? r / 12.92 : Math.pow((r + 0.055) / 1.055, 2.4)) +
+              0.7152 * (g <= 0.04045 ? g / 12.92 : Math.pow((g + 0.055) / 1.055, 2.4)) +
+              0.0722 * (bl <= 0.04045 ? bl / 12.92 : Math.pow((bl + 0.055) / 1.055, 2.4));
+    var isDark = isDarkMode();
+    var displayCol = b.done === true ? (isDark ? '#27272A' : '#09090B') : col;
+    var txt = b.done === true ? '#E4E4E7' : (!isDark ? '#09090B' : (lum > 0.32 ? '#09090B' : '#E4E4E7'));
+    return (
+      '<div class="item' + (dn ? ' dn' : '') + (nw ? ' nw' : '') + '" style="--blk-color:' + displayCol + ';--blk-ink:' + txt + '" role="group" aria-label="Schedule block: ' + esc(b.t) + ', ' + rg(b.s, b.e) + '">' +
+      '<div class="item-tint"></div>' +
+      '<div class="row">' +
+      '<div><button type="button" class="blk-open" data-a="edit|' + esc(b.id) + '" aria-label="Edit block: ' + esc(b.t) + '"><b class="blk-title">' + esc(b.t) + '</b>' +
+      '<small class="mono">' + rg(b.s, b.e) + ' · ' + du(b.e - b.s) + '</small></button></div>' +
+      '<div style="display:flex;align-items:center;gap:10px">' + (nw ? '<span class="badge-now">NOW</span>' : '') +
+      '<button type="button" class="tkc' + (b.done ? ' on' : '') + '" aria-pressed="' + (b.done ? 'true' : 'false') + '" aria-label="' + (b.done ? 'Mark incomplete: ' : 'Mark complete: ') + esc(b.t) + '" data-a="tick|' + esc(b.id) + '">' + (b.done ? CHECK : '') + '</button></div>' +
+      '</div></div>'
+    );
+  }
+
+  function gap(s, e) {
+    return (
+      '<button class="gap" data-a="fill|' + s + '|' + e + '">' +
+      '<div><b style="font-size:13px;color:var(--ink-2)">' + du(e - s) + ' open</b><br>' +
+      '<small class="mono">' + rg(s, e) + '</small></div>' +
+      '<span class="gap-cta">+ Fill</span>' +
+      '</button>'
+    );
+  }
+
+  function navControls() {
+    return '<div style="display:flex;gap:6px">' +
+      '<button class="ib" data-a="prev" aria-label="Previous">‹</button>' +
+      '<button class="ib" data-a="next" aria-label="Next">›</button>' +
+      '</div>';
+  }
+
+  // Shared 24-hour day timeline used by Calendar > Day and the Day Stream toggle.
+  function dayTimeline(k) {
+    var td = ymd(new Date());
+    var bodyHtml = '<div class="dg-wrap"><div class="dg" data-a="slot">';
+    for (var q = 0; q < 24; q++) {
+      bodyHtml += '<small style="top:' + (q * 44) + 'px">' + (pad(q) + ':00') + '</small>';
+    }
+    var dayBlocks = bl(k);
+    var last = 0;
+    if (!dayBlocks.length) {
+      bodyHtml += '<button class="ev ev-gap" data-a="fill|0|1440" style="top:0;height:1056px">24 hours open · tap anywhere to schedule</button>';
+    }
+    dayBlocks.forEach(function(b) {
+      if (b.s > last) {
+        bodyHtml += '<button class="ev ev-gap" data-a="fill|' + last + '|' + b.s + '" style="top:' + (last / 60 * 44) + 'px;height:' + Math.max(16, (b.s - last) / 60 * 44) + 'px">' + du(b.s - last) + ' open</button>';
+      }
+      var col = PALETTE[b.c % PALETTE.length].hex;
+      var evInk = !isDarkMode() ? '#09090B' : ((b.c === 1 || b.c === 3 || b.c === 5 || b.c === 6) ? '#09090B' : '#E4E4E7');
+      var hPx = Math.max(24, (b.e - b.s) / 60 * 44);
+      bodyHtml += '<button class="ev ev-blk' + (k === td && b.e <= nowM() ? ' dn' : '') + '" data-a="edit|' + b.id + '" style="top:' + (b.s / 60 * 44) + 'px;height:' + hPx + 'px;background-color:' + col + ';--ev-ink:' + evInk + ';background-image:none;border:0">' +
+        '<span>' + (b.done ? '✓ ' : '') + esc(b.t) + '</span>' +
+        (hPx >= 38 ? '<span class="mono" style="font-size:10px;opacity:0.8">' + rg(b.s, b.e) + '</span>' : '') +
+        '</button>';
+      last = b.e;
+    });
+    if (dayBlocks.length && last < 1440) {
+      bodyHtml += '<button class="ev ev-gap" data-a="fill|' + last + '|1440" style="top:' + (last / 60 * 44) + 'px;height:' + Math.max(16, (1440 - last) / 60 * 44) + 'px">' + du(1440 - last) + ' open</button>';
+    }
+    if (k === td) {
+      bodyHtml += '<div style="position:absolute;left:0;right:0;top:' + (nowM() / 60 * 44) + 'px;height:2px;background:var(--ink);pointer-events:none"><div style="position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--ink)"></div></div>';
+    }
+    return bodyHtml + '</div></div>';
+  }
+
+  // 2. DASHBOARD (24-HOUR DAY ARCHITECTURE)
+  function dash() {
+    var d = pd(sel);
+    var isToday = sel === ymd(new Date());
+    var L = bl(sel);
+    var plannedMins = 0;
+    var gapMins = 0;
+    var streamHtml = '';
+    var barHtml = '';
+    var prevEnd = null;
+
+    if (L.length && L[0].s > 0) {
+      gapMins += L[0].s;
+      streamHtml += gap(0, L[0].s);
+    }
+
+    L.forEach(function(b) {
+      plannedMins += (b.e - b.s);
+      if (prevEnd !== null && b.s > prevEnd) {
+        gapMins += (b.s - prevEnd);
+        streamHtml += gap(prevEnd, b.s);
+      }
+      streamHtml += blk(b, isToday);
+      prevEnd = b.e;
+
+      var col = PALETTE[b.c % PALETTE.length].hex;
+      var leftPct = (b.s / 1440) * 100;
+      var widthPct = ((b.e - b.s) / 1440) * 100;
+      barHtml += '<div class="bar-seg" data-a="edit|' + b.id + '" title="' + esc(b.t) + ' (' + rg(b.s, b.e) + ') — ' + (b.done === true ? 'Done' : 'Not done') + '" style="left:' + leftPct + '%;width:' + Math.max(widthPct, 0.8) + '%;background:' + col + '"></div>';
+    });
+
+    if (L.length && prevEnd < 1440) {
+      gapMins += (1440 - prevEnd);
+      streamHtml += gap(prevEnd, 1440);
+    }
+    if (!L.length) {
+      gapMins = 1440;
+      streamHtml = gap(0, 1440);
+    }
+
+    var pctPlanned = Math.round((plannedMins / 1440) * 100);
+    var nowNeedle = '';
+    if (isToday) {
+      var nowPct = (nowM() / 1440) * 100;
+      nowNeedle =
+        '<div style="position:absolute;left:' + nowPct + '%;top:-6px;bottom:-6px;width:2.5px;margin-left:-1.25px;background:var(--ink);border-radius:2px;pointer-events:none;z-index:3">' +
+        '<div style="position:absolute;top:-4px;left:-3.75px;width:10px;height:10px;border-radius:50%;background:var(--ink)"></div>' +
+        '</div>';
+    }
+
+    var h = '<div class="row"><div><h1>' + lbl(d) + '</h1>' +
+      '<b class="mono" style="font-size:15px">' + hm(1440 - plannedMins) + '</b> <span class="m">open today</span></div>' +
+      navControls() + '</div>';
+
+    h += '<div class="card day24-card" style="margin-top:14px;padding:18px">' +
+      '<div class="row"><small style="font-weight:700;letter-spacing:0.08em;text-transform:uppercase">24-Hour Timeline</small>' +
+      '<span class="mono" style="font-size:12px;font-weight:700">' + pctPlanned + '% planned</span></div>' +
+      '<div class="bar" role="img" aria-label="24-hour timeline bar">' + barHtml + nowNeedle + '</div>' +
+      '<div class="tk"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>12a</span></div>' +
+      '</div>';
+
+    var rMins = L.reduce(function(total, b) {
+      return total + ((b.tag || 'r') === 'r' ? b.e - b.s : 0);
+    }, 0);
+    var wMins = L.reduce(function(total, b) {
+      return total + (b.tag === 'w' ? b.e - b.s : 0);
+    }, 0);
+    h += '<div class="stats day24-stats">' +
+      '<div><b>' + hm(plannedMins) + '</b><small>Planned</small></div>' +
+      '<div><b>' + L.length + '</b><small>Blocks</small></div>' +
+      '<div><b>' + hm(gapMins) + '</b><small>Open gaps</small></div>' +
+      '<div><b>' + hm(rMins) + '</b><small>R time</small></div>' +
+      '<div><b>' + hm(wMins) + '</b><small>W time</small></div>' +
+      '</div>';
+
+    h += '<div class="row" style="margin-top:18px"><h3 style="margin:0"><button type="button" class="stream-flipper" data-a="stream-view" aria-expanded="' + streamTimelineOpen + '" style="font:inherit;text-transform:inherit;letter-spacing:inherit;color:inherit">Day Stream</button></h3></div>';
+    if (streamTimelineOpen) {
+      h += '<div class="stream-day-view">' + dayTimeline(sel) + '</div>';
+    } else {
+      h += '<div class="day-stream">' + streamHtml + '</div>';
+    }
+    h += '<button class="btn" data-a="add">+ Add block</button>';
+    return h;
+  }
+
+  function agenda(k) {
+    var L = bl(k);
+    var isToday = k === ymd(new Date());
+    return L.length ? L.map(function(b) { return blk(b, isToday); }).join('') : '<p class="m" style="margin:6px 0 12px">No blocks scheduled</p>';
+  }
+
+  // 3. CALENDAR VIEW (MONTH / WEEK / DAY)
+  function cal() {
+    var d = pd(sel);
+    var td = ymd(new Date());
+    var bodyHtml = '';
+    var titleText = '';
+
+    if (view === 'month') {
+      titleText = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      var firstOfMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+      var startGrid = new Date(firstOfMonth);
+      startGrid.setDate(1 - firstOfMonth.getDay());
+
+      bodyHtml = '<div class="mg-card"><div class="mg">' +
+        ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(function(x) { return '<div class="mg-head">' + x + '</div>'; }).join('');
+
+      for (var i = 0; i < 42; i++) {
+        var cellDate = new Date(startGrid);
+        cellDate.setDate(startGrid.getDate() + i);
+        var k = ymd(cellDate);
+        var dayBlks = bl(k);
+        var dots = dayBlks.slice(0, 4).map(function(b) {
+          return '<span class="dt" style="background:' + PALETTE[b.c % PALETTE.length].hex + '"></span>';
+        }).join('');
+
+        bodyHtml += '<button data-a="day|' + k + '" class="' +
+          (k === td ? 'today ' : '') +
+          (k === sel ? 'sel ' : '') +
+          (cellDate.getMonth() !== d.getMonth() ? 'out' : '') +
+          '" aria-label="' + lbl(cellDate) + '">' +
+          '<span class="num">' + cellDate.getDate() + '</span>' +
+          '<div class="dots">' + dots + '</div>' +
+          '</button>';
+      }
+      bodyHtml += '</div></div><h3>' + lbl(d) + '</h3>' + agenda(sel);
+    } else if (view === 'week') {
+      var s0 = new Date(d);
+      s0.setDate(d.getDate() - d.getDay());
+      var e0 = new Date(s0);
+      e0.setDate(s0.getDate() + 6);
+      titleText = MN[s0.getMonth()] + ' ' + s0.getDate() + ' – ' + MN[e0.getMonth()] + ' ' + e0.getDate();
+
+      for (var j = 0; j < 7; j++) {
+        var w = new Date(s0);
+        w.setDate(s0.getDate() + j);
+        var wkKey = ymd(w);
+        bodyHtml += '<div class="row" style="margin-top:16px"><h3 style="margin:0">' + lbl(w) + (wkKey === td ? ' · Today' : '') + '</h3>' +
+          '<button data-a="add-day|' + wkKey + '" style="font-size:12px;font-weight:700;color:var(--ink)">+ Add</button></div>' +
+          agenda(wkKey);
+      }
+    } else {
+      titleText = lbl(d);
+      bodyHtml = dayTimeline(sel);
+    }
+
+    var segHtml = ['month', 'week', 'day'].map(function(v) {
+      return '<button data-a="view|' + v + '" aria-pressed="' + (view === v) + '">' + v[0].toUpperCase() + v.slice(1) + '</button>';
+    }).join('');
+
+    return '<div class="row"><h1 style="font-size:26px">' + titleText + '</h1>' + navControls() + '</div>' +
+      '<div class="seg">' + segHtml + '</div>' +
+      bodyHtml +
+      '<div class="two" style="margin-top:8px"><button class="btn alt" data-a="today">Today</button><button class="btn" data-a="add">+ Add block</button></div>';
+  }
+
+  // 4. SETTINGS & SYNC TAB
+  function syncPage() {
+    var mode = theme === 'auto' ? 'auto' : theme;
+    var statusHtml = syncMsg
+      ? '<div class="status-banner' + (syncMsg.isErr ? ' err' : '') + '" role="status">' + esc(syncMsg.text) + '</div>'
+      : '<div class="status-banner" role="status">' + S.b.length + ' total blocks stored locally on this device.</div>';
+
+    return '<h1>Settings & Sync</h1>' +
+      '<div class="card sync-card">' +
+      '<div class="theme-toggle"><div><b>Focus display</b><br><small>Tap the clock on Focus to switch too</small></div>' +
+      '<div class="theme-switch">' +
+      '<button data-a="fview|glass" aria-pressed="' + (fv === 'glass') + '">Hourglass</button>' +
+      '<button data-a="fview|dial" aria-pressed="' + (fv === 'dial') + '">Dial</button>' +
+      '</div></div></div>' +
+      '<div class="card sync-card">' +
+      '<div class="theme-toggle"><div><b>Appearance</b><br><small>Select surface theme</small></div>' +
+      '<div class="theme-switch">' +
+      '<button data-a="theme|light" aria-pressed="' + (mode === 'light') + '">☀ Day</button>' +
+      '<button data-a="theme|dark" aria-pressed="' + (mode === 'dark') + '">☾ Night</button>' +
+      '</div></div>' +
+      '<button class="btn alt" data-a="theme|auto">Match System (' + (theme === 'auto' ? 'Active' : 'Off') + ')</button>' +
+      '</div>' +
+
+      '<div class="card sync-card">' +
+      '<h2>Save Into This File</h2>' +
+      '<p class="m" style="margin-top:6px">Your blocks are baked into the HTML itself, so the file carries its own data when moved or copied. ' +
+      fileNote() + '</p>' +
+      '<button class="btn" data-a="savehtml">Save to HTML file</button>' +
+      '</div>' +
+
+      '<div class="card sync-card">' +
+      '<h2>Local Backup & Transfer</h2>' +
+      '<p class="m" style="margin-top:6px">Your schedule lives 100% offline on this device. Export a JSON snapshot to move your blocks across devices.</p>' +
+      '<button class="btn" data-a="export">Export JSON Backup</button>' +
+      '<label class="file-drop" for="import-file">' +
+      '<b style="font-size:14px">Import JSON Backup</b>' +
+      '<small>Tap to select a .json backup file</small>' +
+      '<input id="import-file" type="file" accept="application/json,.json">' +
+      '</label>' +
+      statusHtml +
+      '</div>' +
+
+      '<div class="card sync-card" style="border-color:rgba(225,29,72,0.35)">' +
+      '<h2 style="color:var(--danger)">Danger Zone</h2>' +
+      '<p class="m" style="margin-top:6px">Permanently erase all ' + S.b.length + ' scheduled blocks from local storage. Requires a two-step warning confirmation.</p>' +
+      '<button class="btn danger" data-a="del-all"' + (S.b.length === 0 ? ' disabled style="opacity:0.5;cursor:not-allowed"' : '') + '>Delete All Data</button>' +
+      '</div>' +
+
+      '<div class="card sync-card">' +
+      '<b>Zero-Cloud Privacy</b>' +
+      '<p class="m" style="margin:6px 0 0">No accounts or telemetry. Your blocks stay in this file and your browser; only the Space Grotesk font loads from Google Fonts.</p>' +
+      '</div>';
+  }
+
+  function render() {
+    var m = $('#m');
+    m.className = tab === 'home' ? 'home' + (fv === 'dial' ? ' dialv' : '') : tab === 'dash' ? 'dash' : '';
+    m.innerHTML = tab === 'home' ? home() : tab === 'dash' ? dash() : tab === 'cal' ? cal() : syncPage();
+    document.querySelectorAll('nav button').forEach(function(b) {
+      if (b.dataset.a === 'tab|' + tab) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    if (tab === 'home') tick();
+    updateBar();
+  }
+
+  // Time Input Conversions (Supporting 1440 / 24-hour midnight cleanly!)
+  var hmv = function(m) {
+    if (m >= 1440) return '00:00'; // Represented as 00:00 midnight
+    return pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+  };
+  var pm = function(v) {
+    if (!v || v.indexOf(':') === -1) return NaN;
+    var a = v.split(':');
+    return (+a[0] * 60) + (+a[1]);
+  };
+
+  // Bottom Sheet Editor (Create / Edit Block)
+  function sheet(o) {
+    ed = Object.assign({ endMidnight: o.e === 1440 }, o);
+    var ov = document.createElement('div');
+    ov.className = 'ov';
+    ov.id = 'ov';
+    ov.dataset.a = 'cancel';
+
+    var swatchesHtml = PALETTE.map(function(p, i) {
+      var pressed = (ed.c || 0) === i;
+      return '<button type="button" class="cl" data-a="col|' + i + '" aria-pressed="' + pressed + '" aria-label="' + p.name + '" style="background:' + p.hex + '">' +
+        (pressed ? '✓' : '') + '</button>';
+    }).join('');
+
+    var durations = [
+      { m: 30, l: '30m' },
+      { m: 45, l: '45m' },
+      { m: 60, l: '1h' },
+      { m: 90, l: '1.5h' },
+      { m: 120, l: '2h' }
+    ];
+
+    ov.innerHTML =
+      '<div class="sh" role="dialog" aria-modal="true" aria-label="Schedule Block">' +
+      '<div class="handle"></div>' +
+      '<div class="row"><h2>' + (ed.id ? 'Edit Block' : 'New Block') + '</h2>' +
+      '<button type="button" class="ib" style="width:36px;height:36px;border-radius:50%" data-a="cancel2" aria-label="Close">✕</button></div>' +
+
+      '<label class="field-lbl">Title<input class="in" id="f-t" value="' + esc(ed.t || '') + '" placeholder="e.g., Deep Focus, Workout, Reading" autocomplete="off"></label>' +
+      '<label class="field-lbl">Date<input class="in" id="f-d" type="date" value="' + ed.d + '"></label>' +
+      '<div class="field-lbl">Tag' +
+      '<div class="tag-choice">' +
+      '<button type="button" data-a="tag|r" class="' + ((ed.tag || 'r') === 'r' ? 'active' : '') + '" aria-pressed="' + ((ed.tag || 'r') === 'r') + '">R</button>' +
+      '<button type="button" data-a="tag|w" class="' + (ed.tag === 'w' ? 'active' : '') + '" aria-pressed="' + (ed.tag === 'w') + '">W</button>' +
+      '</div></div>' +
+
+      '<div class="two">' +
+      '<label class="field-lbl">Start Time<input class="in mono" id="f-s" type="time" value="' + hmv(ed.s) + '"></label>' +
+      '<label class="field-lbl">End Time<input class="in mono" id="f-e" type="time" value="' + hmv(ed.e) + '"' + (ed.endMidnight ? ' disabled' : '') + '></label>' +
+      '</div>' +
+
+      '<div class="pre">' +
+      durations.map(function(x) {
+        return '<button type="button" data-a="dur|' + x.m + '">' + x.l + '</button>';
+      }).join('') +
+      '<button type="button" id="btn-mid" class="' + (ed.endMidnight ? 'active-pill' : '') + '" data-a="midnight">00:00 (Midnight)</button>' +
+      '</div>' +
+
+      '<div class="swatches">' + swatchesHtml + '</div>' +
+      '<div class="er" id="er" role="alert"></div>' +
+
+      '<button type="button" class="btn" data-a="save">Save Block</button>' +
+      (ed.id ? '<button type="button" class="btn danger" data-a="del">Delete Block</button>' : '') +
+      '</div>';
+
+    document.body.appendChild(ov);
+    var titleInput = $('#f-t');
+    if (titleInput && !ed.id) titleInput.focus();
+  }
+
+  // Custom Sleek Confirmation Dialog (Replaces jarring window.confirm / window.alert)
+  function confirmDialog(title, message, confirmLabel, isDanger, onConfirm) {
+    close();
+    var ov = document.createElement('div');
+    ov.className = 'ov center';
+    ov.id = 'ov';
+    ov.dataset.a = 'cancel';
+    ov.innerHTML =
+      '<div class="dialog-box" role="alertdialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+      '<h2>' + esc(title) + '</h2>' +
+      '<p class="m" style="margin:10px 0 18px;line-height:1.5">' + esc(message) + '</p>' +
+      '<div class="two">' +
+      '<button type="button" class="btn alt" style="margin-top:0" data-a="cancel2">Cancel</button>' +
+      '<button type="button" class="btn' + (isDanger ? ' danger' : '') + '" style="margin-top:0" id="dlg-ok">' + esc(confirmLabel) + '</button>' +
+      '</div></div>';
+    document.body.appendChild(ov);
+    $('#dlg-ok').onclick = function() {
+      close();
+      onConfirm();
+    };
+  }
+
+  // Two-step double-assurance warning dialog for destructive deletion
+  function doubleConfirmDelete(itemDesc, onFinalConfirm) {
+    confirmDialog(
+      'Warning: Delete ' + itemDesc + '?',
+      'Step 1 of 2 — This will remove ' + itemDesc + ' from your schedule. Do you want to proceed to final confirmation?',
+      'Continue',
+      true,
+      function() {
+        close();
+        var ov = document.createElement('div');
+        ov.className = 'ov center';
+        ov.id = 'ov';
+        ov.dataset.a = 'cancel';
+        ov.innerHTML =
+          '<div class="dialog-box" role="alertdialog" aria-modal="true" aria-label="Final Deletion Warning">' +
+          '<h2 style="color:var(--danger)">Final Warning (Step 2 of 2)</h2>' +
+          '<p class="m" style="margin:10px 0 12px;line-height:1.5">You are about to permanently delete <b>' + esc(itemDesc) + '</b>. This cannot be undone.</p>' +
+          '<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--bg-subtle);border:1px solid var(--line);margin-bottom:16px;cursor:pointer;font-size:13px;font-weight:600">' +
+          '<input type="checkbox" id="dlg-ack" style="width:18px;height:18px;accent-color:var(--danger)">' +
+          '<span>I understand this action is permanent</span>' +
+          '</label>' +
+          '<div class="two">' +
+          '<button type="button" class="btn alt" style="margin-top:0" data-a="cancel2">Cancel</button>' +
+          '<button type="button" class="btn danger" style="margin-top:0;opacity:0.45" id="dlg-final" disabled>Delete Permanently</button>' +
+          '</div></div>';
+        document.body.appendChild(ov);
+        var ack = $('#dlg-ack');
+        var fin = $('#dlg-final');
+        ack.onchange = function() {
+          fin.disabled = !ack.checked;
+          fin.style.opacity = ack.checked ? '1' : '0.45';
+        };
+        fin.onclick = function() {
+          if (!ack.checked) return;
+          close();
+          onFinalConfirm();
+        };
+      }
+    );
+  }
+
+  function close() {
+    var o = $('#ov');
+    if (o) o.remove();
+    ed = null;
+  }
+
+  // Save everything into the HTML file itself
+  var fileHandle = null;
+  function buildHtml() {
+    var clone = document.documentElement.cloneNode(true);
+    clone.removeAttribute('data-theme');
+    var m = clone.querySelector('#m'); if (m) m.innerHTML = '';
+    var o = clone.querySelector('#ov'); if (o) o.remove();
+    clone.querySelectorAll('nav button').forEach(function(b) { b.removeAttribute('aria-current'); });
+    var holder = clone.querySelector('#tb-embedded');
+    holder.textContent = JSON.stringify({ u: S.u || Date.now(), b: S.b }).replace(/</g, '\\u003c');
+    return '<!doctype html>\n' + clone.outerHTML;
+  }
+  function fileDirty() { return (S.u || 0) > embU; }
+  var auto = 'off'; // off | ask (needs permission) | on
+  var wt = null;
+  function idb(mode, fn) {
+    return new Promise(function(res, rej) {
+      var r = indexedDB.open('tb_fs', 1);
+      r.onupgradeneeded = function() { r.result.createObjectStore('h'); };
+      r.onerror = function() { rej(r.error); };
+      r.onsuccess = function() {
+        var tx = r.result.transaction('h', mode);
+        var out = fn(tx.objectStore('h'));
+        tx.oncomplete = function() { res(out && out.result); };
+        tx.onerror = function() { rej(tx.error); };
+      };
+    });
+  }
+  function updateBar() {
+    var el = $('#tb-bar');
+    if (!el) return;
+    var h = '';
+    if (auto === 'ask') {
+      h = '<button class="status-banner err" data-a="reconnect" style="width:100%;margin-top:0">Auto-save paused · tap to reconnect</button>';
+    } else if (auto !== 'on' && fileDirty()) {
+      h = '<button class="status-banner err" data-a="savehtml" style="width:100%;margin-top:0">Not saved into the file yet · tap to save</button>';
+    }
+    el.style.padding = h ? '0 14px 8px' : '0';
+    el.innerHTML = h;
+  }
+  function schedule() {
+    updateBar();
+    if (auto !== 'on') return;
+    clearTimeout(wt);
+    wt = setTimeout(writeHandle, 700);
+  }
+  async function writeHandle() {
+    if (auto !== 'on' || !fileHandle) return;
+    try {
+      var w = await fileHandle.createWritable();
+      await w.write(buildHtml());
+      await w.close();
+      embU = S.u || embU;
+      updateBar();
+    } catch (err) {
+      auto = 'ask';
+      updateBar();
+    }
+  }
+  async function reconnect() {
+    try {
+      var p = await fileHandle.requestPermission({ mode: 'readwrite' });
+      if (p === 'granted') {
+        auto = 'on';
+        await writeHandle();
+        syncMsg = { text: 'Auto-save reconnected.', isErr: false };
+        render();
+      }
+    } catch (err) {}
+  }
+  async function initFs() {
+    if (!window.showSaveFilePicker || !window.indexedDB) return;
+    try {
+      var h = await idb('readonly', function(s) { return s.get('file'); });
+      if (h) {
+        fileHandle = h;
+        var q = await h.queryPermission({ mode: 'readwrite' });
+        auto = q === 'granted' ? 'on' : 'ask';
+        if (auto === 'on' && fileDirty()) writeHandle();
+        render();
+      }
+    } catch (err) {}
+  }
+  function fileNote() {
+    if (auto === 'on') return '<b>Auto-save is on.</b> Every change is written into this file within a second.';
+    if (auto === 'ask') return '<b style="color:var(--danger)">Auto-save is paused.</b> Tap the red bar at the bottom to reconnect.';
+    var tip = window.showSaveFilePicker
+      ? 'Tap Save once and choose this file to turn on auto-save.'
+      : 'This browser cannot write into the file directly, so tap Save after changes (it downloads a fresh copy).';
+    return (fileDirty() ? '<b style="color:var(--danger)">Not saved into the file yet.</b> ' : 'The file is up to date. ') + tip;
+  }
+  async function saveHtml() {
+    var html = buildHtml();
+    var done = function(text) {
+      embU = S.u || embU;
+      syncMsg = { text: text, isErr: false };
+      render();
+    };
+    if (window.showSaveFilePicker) {
+      try {
+        if (!fileHandle) {
+          fileHandle = await window.showSaveFilePicker({
+            suggestedName: 'timeblock.html',
+            types: [{ description: 'HTML file', accept: { 'text/html': ['.html'] } }]
+          });
+          try { await idb('readwrite', function(s) { return s.put(fileHandle, 'file'); }); } catch (e2) {}
+        }
+        auto = 'on';
+        var w = await fileHandle.createWritable();
+        await w.write(html);
+        await w.close();
+        done('Saved ' + S.b.length + ' blocks into ' + fileHandle.name + '.');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        fileHandle = null;
+      }
+    }
+    var blob = new Blob([html], { type: 'text/html' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = 'timeblock.html';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    done('Downloaded timeblock.html with ' + S.b.length + ' blocks inside. Use it in place of the old file.');
+  }
+
+  // Global Click Delegation
+  document.addEventListener('click', function(e) {
+    var t = e.target.closest('[data-a]');
+    if (!t) return;
+    var p = t.dataset.a.split('|');
+    var a = p[0];
+    var d = pd(sel);
+
+    if (a === 'cancel' && e.target !== t) return;
+
+    if (a === 'tab') {
+      tab = p[1];
+      render();
+    } else if (a === 'theme') {
+      theme = p[1];
+      storageSet(THEME_KEY, theme);
+      applyTheme();
+      render();
+    } else if (a === 'export') {
+      var payload = {
+        app: 'Timeblock',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        blocks: S.b
+      };
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = 'timeblock-backup-' + ymd(new Date()) + '.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      syncMsg = { text: 'Exported ' + S.b.length + ' blocks to JSON backup.', isErr: false };
+      render();
+    } else if (a === 'fview') {
+      fv = p[1] === 'toggle' ? (fv === 'dial' ? 'glass' : 'dial') : (p[1] === 'dial' ? 'dial' : 'glass');
+      storageSet('tb_focus_view', fv);
+      render();
+    } else if (a === 'reconnect') {
+      reconnect();
+    } else if (a === 'savehtml') {
+      saveHtml();
+    } else if (a === 'add') {
+      var n = Math.ceil(nowM() / 15) * 15;
+      var s = (sel === ymd(new Date()) && n < 1380) ? n : 540;
+      sheet({ d: sel, s: s, e: Math.min(1440, s + 60), c: 0 });
+    } else if (a === 'add-day') {
+      sel = p[1];
+      sheet({ d: sel, s: 540, e: 600, c: 0 });
+    } else if (a === 'tick') {
+      var tb = S.b.find(function(x) { return String(x.id) === String(p[1]); });
+      if (tb) {
+        if (tb.done) delete tb.done; else tb.done = true;
+        save();
+        var sc = $('#m').scrollTop;
+        render();
+        $('#m').scrollTop = sc;
+      }
+    } else if (a === 'edit') {
+      var found = S.b.find(function(x) { return String(x.id) === String(p[1]); });
+      if (found) sheet(Object.assign({}, found));
+    } else if (a === 'fill') {
+      var startGap = +p[1];
+      var endGap = +p[2];
+      // Pre-fill up to 60 mins, or the exact gap if shorter; preserves 1440 midnight cleanly!
+      var proposedEnd = (endGap - startGap <= 90) ? endGap : Math.min(endGap, startGap + 60);
+      sheet({ d: sel, s: startGap, e: proposedEnd, c: 0 });
+    } else if (a === 'slot') {
+      if (e.target !== t) return;
+      var r = t.getBoundingClientRect();
+      var mi = Math.max(0, Math.min(1410, Math.floor((e.clientY - r.top) / 44 * 2) * 30));
+      sheet({ d: sel, s: mi, e: Math.min(1440, mi + 60), c: 0 });
+    } else if (a === 'prev' || a === 'next') {
+      var sg = a === 'next' ? 1 : -1;
+      if (tab === 'cal' && view === 'month') {
+        // FIX: Set date to 1st of month BEFORE changing month so 31st never skips February or 30-day months!
+        d.setDate(1);
+        d.setMonth(d.getMonth() + sg);
+      } else {
+        d.setDate(d.getDate() + sg * (tab === 'cal' && view === 'week' ? 7 : 1));
+      }
+      sel = ymd(d);
+      render();
+    } else if (a === 'today') {
+      sel = ymd(new Date());
+      render();
+    } else if (a === 'stream-view') {
+      streamTimelineOpen = !streamTimelineOpen;
+      render();
+    } else if (a === 'view') {
+      view = p[1];
+      render();
+    } else if (a === 'day') {
+      sel = p[1];
+      render();
+    } else if (a === 'cancel' || a === 'cancel2') {
+      close();
+    } else if (a === 'dur') {
+      var sVal = pm($('#f-s').value);
+      if (isNaN(sVal)) sVal = 540;
+      var newEnd = Math.min(1440, sVal + (+p[1]));
+      ed.endMidnight = (newEnd === 1440);
+      var endInput = $('#f-e');
+      var midBtn = $('#btn-mid');
+      endInput.value = hmv(newEnd);
+      endInput.disabled = ed.endMidnight;
+      if (midBtn) midBtn.classList.toggle('active-pill', ed.endMidnight);
+    } else if (a === 'midnight') {
+      ed.endMidnight = !ed.endMidnight;
+      var endInput2 = $('#f-e');
+      var midBtn2 = $('#btn-mid');
+      if (ed.endMidnight) {
+        endInput2.value = '00:00';
+        endInput2.disabled = true;
+      } else {
+        endInput2.disabled = false;
+        var sCur = pm($('#f-s').value) || 540;
+        endInput2.value = hmv(Math.min(1380, sCur + 60));
+      }
+      if (midBtn2) midBtn2.classList.toggle('active-pill', ed.endMidnight);
+    } else if (a === 'tag') {
+      ed.tag = p[1] === 'w' ? 'w' : 'r';
+      document.querySelectorAll('.tag-choice button').forEach(function(b) {
+        var active = b.dataset.a === 'tag|' + ed.tag;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', active);
+      });
+    } else if (a === 'col') {
+      ed.c = +p[1];
+      document.querySelectorAll('.cl').forEach(function(b, i) {
+        var active = i === ed.c;
+        b.setAttribute('aria-pressed', active);
+        b.textContent = active ? '✓' : '';
+      });
+    } else if (a === 'del') {
+      var delId = ed.id;
+      var delTitle = (ed.t && ed.t.trim()) ? '“' + ed.t.trim() + '”' : 'this block';
+      doubleConfirmDelete(delTitle, function() {
+        S.b = S.b.filter(function(x) { return String(x.id) !== String(delId); });
+        save();
+        render();
+      });
+    } else if (a === 'del-all') {
+      if (!S.b.length) return;
+      var count = S.b.length;
+      doubleConfirmDelete('all ' + count + ' scheduled block' + (count === 1 ? '' : 's'), function() {
+        S.b = [];
+        try { localStorage.removeItem(STORAGE_KEY + '_prev'); } catch (err) {}
+        save();
+        syncMsg = { text: 'All schedule data (' + count + ' blocks) has been permanently deleted.', isErr: false };
+        render();
+      });
+    } else if (a === 'save') {
+      var ti = $('#f-t').value.trim() || 'Untitled Block';
+      var dd = $('#f-d').value;
+      var s2 = pm($('#f-s').value);
+      var rawE2 = pm($('#f-e').value);
+      // Treat explicit midnight toggle OR 00:00 end time (when start > 0) as 1440 (00:00 end of day)
+      var e2 = (ed.endMidnight || (rawE2 === 0 && s2 > 0)) ? 1440 : rawE2;
+      var er = $('#er');
+
+      if (!isValidYMD(dd) || isNaN(s2) || isNaN(e2)) {
+        er.textContent = 'Please enter a valid date, start time, and end time.';
+        return;
+      }
+      if (e2 <= s2) {
+        er.textContent = 'End time must be after start time (use 00:00 toggle for midnight).';
+        return;
+      }
+
+      var overlap = S.b.find(function(x) {
+        return x.d === dd && String(x.id) !== String(ed.id) && s2 < x.e && e2 > x.s;
+      });
+      if (overlap) {
+        er.textContent = 'Overlaps with “' + overlap.t + '” (' + rg(overlap.s, overlap.e) + ').';
+        return;
+      }
+
+      if (ed.id) {
+        var target = S.b.find(function(x) { return String(x.id) === String(ed.id); });
+        if (target) {
+          target.t = ti;
+          target.d = dd;
+          target.s = s2;
+          target.e = e2;
+          target.c = ed.c || 0;
+          target.tag = ed.tag || 'r';
+        }
+      } else {
+        S.b.push({
+          id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          t: ti,
+          d: dd,
+          s: s2,
+          e: e2,
+          c: ed.c || 0,
+          tag: ed.tag || 'r'
+        });
+      }
+
+      save();
+      sel = dd;
+      close();
+      render();
+    }
+  });
+
+  window.addEventListener('beforeunload', function(e) {
+    if (auto !== 'on' && fileDirty()) { e.preventDefault(); e.returnValue = ''; }
+  });
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'hidden' && auto === 'on') { clearTimeout(wt); writeHandle(); }
+  });
+
+  // Escape Key closes the active modal/sheet. Schedule actions use native buttons.
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') close();
+  });
+
+  // Strict JSON Import Handler with Date Validation, ID Deduplication & Overlap Checks
+  document.addEventListener('change', function(e) {
+    if (e.target.id !== 'import-file' || !e.target.files || !e.target.files[0]) return;
+    var file = e.target.files[0];
+    var reader = new FileReader();
+
+    reader.onload = function() {
+      try {
+        var parsed = JSON.parse(reader.result);
+        var arr = Array.isArray(parsed) ? parsed : (parsed && parsed.blocks);
+        if (!Array.isArray(arr)) {
+          throw new Error('JSON must contain a valid blocks array.');
+        }
+
+        var seenIds = new Set();
+        var byDate = {};
+
+        var clean = arr.map(function(b, idx) {
+          if (!b || typeof b.t !== 'string' || !isValidYMD(b.d)) {
+            throw new Error('Block #' + (idx + 1) + ' has an invalid title or date (expected YYYY-MM-DD).');
+          }
+          if (!Number.isInteger(b.s) || !Number.isInteger(b.e) || b.s < 0 || b.e > 1440 || b.e <= b.s) {
+            throw new Error('Block “' + b.t + '” has invalid start/end minutes.');
+          }
+
+          // Ensure deterministic unique IDs even if backup has duplicate or missing IDs
+          var uid = (b.id !== undefined && b.id !== null && !seenIds.has(String(b.id)))
+            ? b.id
+            : (Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 6));
+          seenIds.add(String(uid));
+
+          var item = {
+            id: uid,
+            t: b.t.trim() || 'Untitled Block',
+            d: b.d,
+            s: b.s,
+            e: b.e,
+            c: Number.isInteger(b.c) ? Math.max(0, Math.min(PALETTE.length - 1, b.c)) : 0,
+            tag: b.tag === 'w' ? 'w' : 'r'
+          };
+          if (b.done === true) item.done = true;
+
+          byDate[item.d] = byDate[item.d] || [];
+          var conflict = byDate[item.d].find(function(x) { return item.s < x.e && item.e > x.s; });
+          if (conflict) {
+            throw new Error('Overlap on ' + item.d + ' between “' + item.t + '” and “' + conflict.t + '”.');
+          }
+          byDate[item.d].push(item);
+          return item;
+        });
+
+        confirmDialog(
+          'Import Backup?',
+          'Replace your current schedule with ' + clean.length + ' validated blocks from “' + file.name + '”?',
+          'Import ' + clean.length + ' Blocks',
+          false,
+          function() {
+            S.b = clean;
+            save();
+            syncMsg = { text: 'Successfully imported ' + clean.length + ' blocks.', isErr: false };
+            render();
+          }
+        );
+      } catch (err) {
+        syncMsg = { text: 'Import failed: ' + err.message, isErr: true };
+        render();
+      }
+      e.target.value = '';
+    };
+
+    reader.readAsText(file);
+  });
+
+  // Re-render if system color scheme changes while in auto theme
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', function() { if (theme === 'auto') render(); });
+  }
+
+  // Boot
+  render();
+  setInterval(tick, 1000);
+  initFs();
+})();
+</script>
+</body>
+</html>
